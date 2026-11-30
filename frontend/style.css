@@ -726,3 +726,189 @@ button { font-family: inherit; }
 /* 消息搜索高亮 */
 .msg-search-hl { background: #fde047; color: #1b2b3d; border-radius: 3px; padding: 0 2px; }
 html[data-theme="dark"] .msg-search-hl { background: #a16207; color: #fef3c7; }
+
+/* ==========================================================================
+   微交互动效
+   ========================================================================== */
+
+/* ---------- 1. 按压回弹：按下轻微压缩，松开弹簧过冲恢复 ---------- */
+.btn, .icon-btn, .mini, .role-chip, .topic-chip, .upload-btn, .code-copy, .switch {
+  transition:
+    transform .38s cubic-bezier(.34, 1.56, .64, 1),
+    background-color .18s ease,
+    border-color .18s ease,
+    color .18s ease,
+    box-shadow .18s ease,
+    opacity .18s ease;
+  will-change: transform;
+}
+.btn:active:not(:disabled),
+.icon-btn:active,
+.mini:active,
+.role-chip:active,
+.topic-chip:active,
+.upload-btn:active,
+.code-copy:active,
+.switch:active {
+  transform: scale(.96);
+  transition-duration: .1s;
+}
+
+/* ---------- 2. 弹性开关：Switch 滑钮 Squash & Stretch ---------- */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+.switch .switch-icon { line-height: 1; font-size: 13px; }
+.switch .switch-track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+  transition: background .25s ease;
+}
+.switch .switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: transform .32s cubic-bezier(.34, 1.4, .64, 1);
+}
+.switch.active { border-color: var(--primary); color: var(--primary); }
+.switch.active .switch-track { background: var(--gradient); }
+.switch.active .switch-knob { transform: translateX(14px); }
+.switch.toggling .switch-knob { animation: knob-spring .4s cubic-bezier(.3, .7, .4, 1) both; }
+@keyframes knob-spring {
+  0%   { transform: translateX(var(--sx, 0px)) scaleX(1); }
+  25%  { transform: translateX(calc(var(--sx, 0px) + (var(--dx, 14px) - var(--sx, 0px)) * .4)) scaleX(1.45); }
+  72%  { transform: translateX(var(--dx, 14px)) scaleX(.82); }
+  100% { transform: translateX(var(--dx, 14px)) scaleX(1); }
+}
+
+/* 分段选中：角色胶囊激活时横向 Squash & Stretch（起步拉长 → 接近目标恢复原宽） */
+.role-chip.active { animation: chip-pop .4s cubic-bezier(.34, 1.45, .64, 1); }
+@keyframes chip-pop {
+  0%   { transform: scaleX(.92) scaleY(1.06); }
+  45%  { transform: scaleX(1.07) scaleY(.94); }
+  75%  { transform: scaleX(.985) scaleY(1.01); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- 3. 描边接力：外圈沿路径绘制 → 对勾接力 ---------- */
+.status-ring { width: 18px; height: 18px; flex-shrink: 0; }
+.status-ring circle, .status-ring polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.status-ring .ring-track { stroke: var(--border-strong); stroke-width: 2.2; }
+.status-ring .ring-progress {
+  stroke: var(--primary);
+  stroke-width: 2.2;
+  stroke-dasharray: 50.27;
+  stroke-dashoffset: 50.27;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+}
+.status-ring .ring-check {
+  stroke: #34d399;
+  stroke-width: 2.6;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  opacity: 0;
+}
+.status-ring.drawing .ring-progress { animation: ring-draw .9s cubic-bezier(.45, 0, .2, 1) forwards; }
+@keyframes ring-draw { from { stroke-dashoffset: 50.27; } to { stroke-dashoffset: 0; } }
+.status-ring.done .ring-progress { stroke-dashoffset: 0; }
+.status-ring.done .ring-check {
+  opacity: 1;
+  animation: check-draw .4s cubic-bezier(.34, 1.3, .64, 1) .18s forwards;
+}
+@keyframes check-draw { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+
+/* ---------- 4. 同频滑块：轨道填充/滑钮/数值共享同一进度 ---------- */
+.modal-box input[type="range"].slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 6px 0 12px;
+  border: none;
+  border-radius: 999px;
+  padding: 0;
+  background:
+    linear-gradient(to right,
+      var(--primary) 0%, var(--primary) var(--fill, 50%),
+      var(--border-strong) var(--fill, 50%), var(--border-strong) 100%);
+  outline: none;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.modal-box input[type="range"].slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--primary);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+  transition: transform .22s cubic-bezier(.34, 1.4, .64, 1);
+}
+.modal-box input[type="range"].slider::-webkit-slider-thumb:active {
+  transform: scale(1.22);
+  cursor: grabbing;
+}
+.modal-box input[type="range"].slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--primary);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+}
+.modal-box input[type="range"].slider::-moz-range-track { height: 6px; background: transparent; }
+.modal-box input[type="range"].slider::-moz-range-progress { background: var(--primary); height: 6px; border-radius: 999px; }
+
+/* ---------- 5. 缓停数字：等宽数字避免抖动，数值动画由 JS 缓出 ---------- */
+.slider-value, .stats-num, .kb-size, .msg-search-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.slider-value { color: var(--primary); font-weight: 600; font-size: 12px; margin-left: 2px; }
+
+/* ---------- 6. 停顿抽屉：底部抽屉弹簧升起 → 静止停留 → 反向收起 ---------- */
+#templateModal { align-items: flex-end; }
+#templateModal .modal-box {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  border-radius: 22px 22px 0 0;
+  max-height: 84vh;
+  animation: sheet-rise .6s cubic-bezier(.32, 1.4, .5, 1) both;
+}
+#templateModal.closing .modal-box { animation: sheet-fall .3s cubic-bezier(.45, 0, .6, 1) both; }
+@keyframes sheet-rise {
+  0%   { transform: translateY(100%); }
+  50%  { transform: translateY(-8px); }
+  62%  { transform: translateY(0); }
+  100% { transform: translateY(0); }
+}
+@keyframes sheet-fall {
+  from { transform: translateY(0); opacity: 1; }
+  to   { transform: translateY(100%); opacity: .3; }
+}

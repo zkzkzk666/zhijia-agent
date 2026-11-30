@@ -8,6 +8,7 @@ const sendBtn = $("#sendBtn");
 const stopBtn = $("#stopBtn");
 const statusDot = $("#statusDot");
 const statusText = $("#statusText");
+const statusRing = $("#statusRing");
 const modelSelect = $("#modelSelect");
 const sessionTitleEl = $("#sessionTitle");
 const themeToggle = $("#themeToggle");
@@ -261,8 +262,12 @@ searchToggle.addEventListener("click", () => {
   updateSearchStyle();
 });
 function updateSearchStyle() {
-  searchToggle.style.borderColor = state.webSearchOn ? "var(--accent)" : "";
-  searchToggle.style.color = state.webSearchOn ? "var(--accent)" : "";
+  const on = state.webSearchOn;
+  searchToggle.style.setProperty("--sx", on ? "0px" : "14px");
+  searchToggle.style.setProperty("--dx", on ? "14px" : "0px");
+  searchToggle.classList.remove("toggling");
+  void searchToggle.offsetWidth;
+  searchToggle.classList.add("toggling");
 }
 
 /* ---------- voice input ---------- */
@@ -695,11 +700,8 @@ function activeTemplate() {
 }
 
 /* ---------- custom template manager ---------- */
-$("#customTemplateBtn").addEventListener("click", () => {
-  $("#templateModal").classList.remove("hidden");
-  renderCustomTmplList();
-});
-$("#templateModalClose").addEventListener("click", () => $("#templateModal").classList.add("hidden"));
+$("#customTemplateBtn").addEventListener("click", openTemplateModal);
+$("#templateModalClose").addEventListener("click", closeTemplateModal);
 $("#addCustomTmplBtn").addEventListener("click", () => {
   const name = $("#customTmplName").value.trim();
   const prompt = $("#customTmplPrompt").value.trim();
@@ -841,10 +843,32 @@ function getActive() {
 }
 
 /* ---------- stats ---------- */
+function animateNumber(el, target, duration = 360, fmt) {
+  const from = parseFloat(el.dataset.num || "0");
+  const to = parseFloat(target);
+  if (isNaN(to)) return;
+  el.dataset.num = String(to);
+  const start = performance.now();
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / duration);
+    const v = from + (to - from) * easeOut(p);
+    el.textContent = fmt ? fmt(v) : String(Math.round(v));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function renderStats() {
   const total = state.sessions.length;
   const msgs = state.sessions.reduce((n, s) => n + s.messages.length, 0);
-  $("#statsLine").textContent = `会话 ${total} · 消息 ${msgs}`;
+  const el = $("#statsLine");
+  if (!el.querySelector(".stats-num")) {
+    el.innerHTML = `会话 <span class="stats-num" data-num="0">0</span> · 消息 <span class="stats-num" data-num="0">0</span>`;
+  }
+  const nums = el.querySelectorAll(".stats-num");
+  animateNumber(nums[0], total, 380);
+  animateNumber(nums[1], msgs, 380);
 }
 
 /* ---------- rendering ---------- */
@@ -1218,6 +1242,8 @@ async function sendToLLM(s, images) {
   sendBtn.disabled = true;
   stopBtn.classList.remove("hidden");
   form.classList.add("streaming");
+  statusRing.classList.remove("done");
+  statusRing.classList.add("drawing");
 
   const row = appendMessageDom("assistant", "", false, Date.now(), true);
   const bubble = row.querySelector(".bubble");
@@ -1336,6 +1362,9 @@ async function sendToLLM(s, images) {
     sendBtn.disabled = false;
     stopBtn.classList.add("hidden");
     form.classList.remove("streaming");
+    statusRing.classList.remove("drawing");
+    statusRing.classList.add("done");
+    setTimeout(() => statusRing.classList.remove("done"), 1800);
     setStatus(true, state.webSearchOn ? "已连接（联网开启）" : "");
     if (full) {
       const msg = { role: "assistant", content: full, time: Date.now() };
@@ -1516,7 +1545,9 @@ $("#msgSearchInput").addEventListener("input", () => {
     s.messages.forEach((m) => {
       if ((m.content || "").toLowerCase().includes(kw)) count++;
     });
-    $("#msgSearchCount").textContent = `${count} 条匹配`;
+    const cEl = $("#msgSearchCount");
+    if (!cEl.querySelector(".stats-num")) cEl.innerHTML = `<span class="stats-num" data-num="0">0</span> 条匹配`;
+    animateNumber(cEl.querySelector(".stats-num"), count, 300);
   }, 250);
 });
 
@@ -1541,6 +1572,7 @@ $("#settingsBtn").addEventListener("click", () => {
   $("#setStreamReasoning").checked = !!state.settings.streamReasoning;
   $("#setStyle").value = state.settings.style || "";
   $("#setSystemPrompt").value = state.settings.systemPrompt;
+  syncSliders();
   renderProviders();
   $("#settingsModal").classList.remove("hidden");
 });
@@ -1630,6 +1662,60 @@ modelSelect.addEventListener("change", () => {
   saveSettings();
 });
 
+/* ---------- 同频滑块 ---------- */
+const SLIDERS = [
+  ["#setTemperature", "#setTemperatureVal", (v) => Number(v).toFixed(1)],
+  ["#setTopP", "#setTopPVal", (v) => Number(v).toFixed(2)],
+  ["#setFreqPenalty", "#setFreqPenaltyVal", (v) => Number(v).toFixed(1)],
+  ["#setPresencePenalty", "#setPresencePenaltyVal", (v) => Number(v).toFixed(1)],
+];
+function sliderFill(el) {
+  const min = parseFloat(el.min) || 0;
+  const max = parseFloat(el.max) || 1;
+  const pct = ((parseFloat(el.value) - min) / (max - min)) * 100;
+  el.style.setProperty("--fill", pct + "%");
+}
+function syncSliders() {
+  SLIDERS.forEach(([id, vid, fmt]) => {
+    const el = $(id), v = $(vid);
+    if (!el || !v) return;
+    sliderFill(el);
+    v.textContent = fmt(el.value);
+  });
+}
+function bindSliders() {
+  SLIDERS.forEach(([id, vid, fmt]) => {
+    const el = $(id), v = $(vid);
+    if (!el || !v) return;
+    el.addEventListener("input", () => {
+      sliderFill(el);
+      v.textContent = fmt(el.value);
+    });
+    el.addEventListener("change", () => {
+      sliderFill(el);
+      animateNumber(v, el.value, 320, fmt);
+    });
+  });
+  syncSliders();
+}
+
+/* ---------- 停顿抽屉（自定义模板库） ---------- */
+function openTemplateModal() {
+  const m = $("#templateModal");
+  m.classList.remove("closing");
+  m.classList.remove("hidden");
+  renderCustomTmplList();
+}
+function closeTemplateModal() {
+  const m = $("#templateModal");
+  if (m.classList.contains("hidden") || m.classList.contains("closing")) return;
+  m.classList.add("closing");
+  setTimeout(() => {
+    m.classList.add("hidden");
+    m.classList.remove("closing");
+  }, 330);
+}
+
 /* ---------- init ---------- */
 async function fetchSettings() {
   try {
@@ -1662,8 +1748,8 @@ loadKb();
 loadCustomTemplates();
 renderKb();
 renderTemplates();
+bindSliders();
 fetchSettings();
 renderMessages();
 input.focus();
 loadLibs().then(() => renderMessages());
-updateSearchStyle();
