@@ -2,6 +2,10 @@ const $ = (sel) => document.querySelector(sel);
 
 const messagesEl = $("#messages");
 const welcomeEl = $("#welcome");
+let stickToBottom = true;
+messagesEl.addEventListener("scroll", () => {
+  stickToBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+});
 const form = $("#chatForm");
 const input = $("#input");
 const sendBtn = $("#sendBtn");
@@ -9,6 +13,11 @@ const stopBtn = $("#stopBtn");
 const statusDot = $("#statusDot");
 const statusText = $("#statusText");
 const statusRing = $("#statusRing");
+const menuBtn = $("#menuBtn");
+function closeMobileSidebar() {
+  if (window.innerWidth <= 860) document.body.classList.remove("sidebar-open");
+}
+menuBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-open"));
 const modelSelect = $("#modelSelect");
 const sessionTitleEl = $("#sessionTitle");
 const themeToggle = $("#themeToggle");
@@ -738,6 +747,7 @@ function switchSession(id) {
   if (state.streaming) { state.abort?.abort(); state.streaming = false; }
   renderSessions();
   renderMessages();
+  closeMobileSidebar();
 }
 
 function deleteSession(id) {
@@ -934,6 +944,7 @@ function renderRoles(roles) {
       s.role = key;
       saveSessions();
       toast(`已切换为「${r.name}」`);
+      closeMobileSidebar();
     };
     el.appendChild(btn);
   });
@@ -1028,7 +1039,16 @@ function renderBubble(el, text, streaming) {
         const copyBtn = document.createElement("button");
         copyBtn.className = "code-copy";
         copyBtn.textContent = "复制";
-        copyBtn.onclick = () => navigator.clipboard.writeText(block.textContent).then(() => toast("已复制代码"));
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(block.textContent).then(() => {
+            copyBtn.textContent = "✓ 已复制";
+            copyBtn.classList.add("copied");
+            setTimeout(() => {
+              copyBtn.textContent = "复制";
+              copyBtn.classList.remove("copied");
+            }, 1200);
+          });
+        };
         pre.appendChild(copyBtn);
       }
     });
@@ -1215,6 +1235,7 @@ async function submit() {
   sessionTitleEl.textContent = s.title;
   saveSessions();
   renderSessions();
+  stickToBottom = true;
   appendMessageDom("user", content, false, Date.now(), false);
   input.value = "";
   state.pendingFiles = [];
@@ -1222,6 +1243,7 @@ async function submit() {
   renderAttachChip();
   autoResize();
   welcomeEl.style.display = "none";
+  closeMobileSidebar();
 
   await sendToLLM(s, images);
 }
@@ -1239,6 +1261,7 @@ async function regenerateLast() {
 async function sendToLLM(s, images) {
   if (state.streaming) return;
   state.streaming = true;
+  document.body.classList.add("streaming");
   sendBtn.disabled = true;
   stopBtn.classList.remove("hidden");
   form.classList.add("streaming");
@@ -1326,7 +1349,7 @@ async function sendToLLM(s, images) {
       if (now - lastRenderTs < RENDER_THROTTLE) return;
       lastRenderTs = now;
       renderBubble(bubble, full, true);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      if (stickToBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
     };
 
     while (true) {
@@ -1358,6 +1381,7 @@ async function sendToLLM(s, images) {
     }
   } finally {
     state.streaming = false;
+    document.body.classList.remove("streaming");
     state.abort = null;
     sendBtn.disabled = false;
     stopBtn.classList.add("hidden");
