@@ -257,8 +257,20 @@ function initTheme() {
   applyTheme(saved || (prefersDark ? "dark" : "light"));
 }
 
-themeToggle.addEventListener("click", () => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+function themeWipe(x, y, color) {
+  const w = document.createElement("div");
+  w.className = "theme-wipe";
+  w.style.setProperty("--wipe-x", `${x}px`);
+  w.style.setProperty("--wipe-y", `${y}px`);
+  w.style.setProperty("--wipe-color", color);
+  document.body.appendChild(w);
+  setTimeout(() => w.remove(), 520);
+}
+
+themeToggle.addEventListener("click", (e) => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  themeWipe(e.clientX, e.clientY, next === "dark" ? "#0f0f11" : "#ffffff");
+  applyTheme(next);
 });
 
 /* ---------- web search toggle ---------- */
@@ -954,26 +966,31 @@ function renderPresetTopics(topics) {
   [$("#presetTopics"), $("#welcomeTopics")].forEach((el) => {
     if (!el) return;
     el.innerHTML = "";
-    topics.forEach((t) => {
+    topics.forEach((t, i) => {
       const chip = document.createElement("button");
       chip.className = "topic-chip";
       chip.textContent = t;
+      if (el.id === "welcomeTopics") chip.style.animationDelay = `${Math.min(i * 45, 360)}ms`;
       chip.onclick = () => { input.value = t; submit(); };
       el.appendChild(chip);
     });
   });
 }
 
+let lastRenderedSessionId = null;
 function renderMessages() {
+  const s = getActive();
+  const msgs = s.messages;
+  const isContextChange = lastRenderedSessionId !== s.id;
+  lastRenderedSessionId = s.id;
   messagesEl.innerHTML = "";
-  const msgs = getActive().messages;
-  sessionTitleEl.textContent = getActive().title;
+  sessionTitleEl.textContent = s.title;
   if (!msgs.length) {
     welcomeEl.style.display = "flex";
     return;
   }
   welcomeEl.style.display = "none";
-  msgs.forEach((m) => appendMessageDom(m.role, m.content, m.error, m.time, false, m.reasoning));
+  msgs.forEach((m, i) => appendMessageDom(m.role, m.content, m.error, m.time, false, m.reasoning, isContextChange ? Math.min(i * 35, 480) : 0, isContextChange));
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
@@ -985,9 +1002,14 @@ function fmtTime(ts) {
   return `${hh}:${mm}`;
 }
 
-function appendMessageDom(role, content, error, ts, streaming, reasoning) {
+function appendMessageDom(role, content, error, ts, streaming, reasoning, delay = 0, animate = true) {
   const row = document.createElement("div");
   row.className = `message ${role}`;
+  if (!animate) {
+    row.style.animation = "none";
+  } else if (delay > 0) {
+    row.style.animationDelay = `${delay}ms`;
+  }
   const avatar = role === "user" ? "👤" : "🧭";
   row.innerHTML = `
     <div class="avatar">${avatar}</div>
@@ -1181,9 +1203,12 @@ function handleCommand(text) {
     case "/export":
       exportSession();
       return true;
-    case "/theme":
-      applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    case "/theme": {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      themeWipe(window.innerWidth / 2, window.innerHeight / 2, next === "dark" ? "#0f0f11" : "#ffffff");
+      applyTheme(next);
       return true;
+    }
     case "/role":
       appendCommandReply(`当前角色：${state.roles[getActive().role]?.name || getActive().role}`);
       return true;
@@ -1263,6 +1288,7 @@ async function sendToLLM(s, images) {
   state.streaming = true;
   document.body.classList.add("streaming");
   sendBtn.disabled = true;
+  sendBtn.classList.add("sending");
   stopBtn.classList.remove("hidden");
   form.classList.add("streaming");
   statusRing.classList.remove("done");
@@ -1384,6 +1410,7 @@ async function sendToLLM(s, images) {
     document.body.classList.remove("streaming");
     state.abort = null;
     sendBtn.disabled = false;
+    sendBtn.classList.remove("sending");
     stopBtn.classList.add("hidden");
     form.classList.remove("streaming");
     statusRing.classList.remove("drawing");
