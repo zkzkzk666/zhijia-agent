@@ -111,6 +111,7 @@ body {
   padding: 18px 14px;
   overflow-y: auto;
   gap: 12px;
+  min-height: 0;
 }
 
 html[data-theme='dark'] .sidebar {
@@ -160,7 +161,7 @@ html[data-theme='dark'] .sidebar {
 .section-title .dim { color: var(--zj-text-dim); font-weight: 500; }
 .chevron { color: var(--zj-text-dim); font-size: 11px; transition: transform .2s; }
 
-.session-list { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; max-height: 24vh; overflow-y: auto; }
+.session-list { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
 .session-item {
   display: flex;
   align-items: center;
@@ -194,7 +195,7 @@ html[data-theme='dark'] .sidebar {
 .mini:hover { background: var(--zj-teal-soft); color: var(--zj-text); }
 .mini.danger:hover { background: rgba(224, 90, 90, 0.18); color: var(--animal-error-color); }
 
-.kb-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 22vh; overflow-y: auto; }
+.kb-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .kb-item {
   display: flex;
   align-items: center;
@@ -265,7 +266,6 @@ html[data-theme='dark'] .sidebar {
 .topic-chip:hover { border-color: var(--zj-teal); color: var(--zj-teal); transform: translateY(-1px); }
 
 .sidebar-footer {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;

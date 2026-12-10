@@ -140,19 +140,19 @@ export default function ChatArea(props: ChatAreaProps) {
             options={modelOptions.map((m) => ({ key: m, label: m }))}
             onChange={props.onSwitchModel}
           />
-          <Tooltip title={props.webSearchOn ? '关闭联网搜索' : '开启联网搜索'}>
+          <Tooltip title={props.webSearchOn ? '关闭联网搜索' : '开启联网搜索'} placement="bottom">
             <Button type={props.webSearchOn ? 'primary' : 'default'} size="small" onClick={props.onToggleWebSearch}>🌐</Button>
           </Tooltip>
-          <Tooltip title="清空当前会话">
+          <Tooltip title="清空当前会话" placement="bottom">
             <Button type="default" size="small" onClick={props.onClear}>🗑️</Button>
           </Tooltip>
-          <Tooltip title="导出 Markdown">
+          <Tooltip title="导出 Markdown" placement="bottom">
             <Button type="default" size="small" onClick={props.onExportMd}>📄</Button>
           </Tooltip>
-          <Tooltip title="导出 HTML">
+          <Tooltip title="导出 HTML" placement="bottom">
             <Button type="default" size="small" onClick={props.onExportHtml}>🖨️</Button>
           </Tooltip>
-          <Tooltip title="搜索本会话消息">
+          <Tooltip title="搜索本会话消息" placement="bottom">
             <Button type="default" size="small" onClick={props.onToggleMsgSearch}>🔍</Button>
           </Tooltip>
         </div>
