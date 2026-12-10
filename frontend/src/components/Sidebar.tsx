@@ -46,9 +46,13 @@ export default function Sidebar(props: SidebarProps) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <Icon name="icon-chat" size={36} />
-        <Title size="large" color="app-green">智驾辅助 Agent</Title>
-        <span className="sidebar-brand-sub">智能驾驶领域专家助理</span>
+        <div className="brand-icon">
+          <Icon name="icon-chat" size={24} />
+        </div>
+        <div className="sidebar-brand-text">
+          <h1>智驾辅助 Agent</h1>
+          <span className="sidebar-brand-sub">智能驾驶领域专家助理</span>
+        </div>
       </div>
 
       <Button type="primary" block size="middle" onClick={props.onCreateSession}>

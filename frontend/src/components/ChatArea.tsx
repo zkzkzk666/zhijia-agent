@@ -62,6 +62,25 @@ export default function ChatArea(props: ChatAreaProps) {
     }
   }, [input]);
 
+  // attach copy buttons to code blocks
+  useEffect(() => {
+    if (!msgs.length) return;
+    document.querySelectorAll('.bubble pre').forEach((pre) => {
+      if (pre.querySelector('.code-copy')) return;
+      const btn = document.createElement('button');
+      btn.className = 'code-copy';
+      btn.textContent = '复制';
+      btn.onclick = () => {
+        navigator.clipboard.writeText(pre.querySelector('code')?.textContent || '').then(() => {
+          btn.textContent = '✓ 已复制';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = '复制'; btn.classList.remove('copied'); }, 1200);
+        });
+      };
+      pre.appendChild(btn);
+    });
+  }, [msgs]);
+
   const modelOptions = [...new Set([...(props.settings.model ? [props.settings.model] : []), ...MODEL_OPTIONS])];
 
   const doSubmit = () => {
@@ -157,13 +176,17 @@ export default function ChatArea(props: ChatAreaProps) {
       <div className="messages" ref={messagesRef}>
         {!msgs.length && (
           <div className="welcome">
-            <Icon name="icon-chat" size={64} bounce />
-            <h2>你好，我是智驾辅助 Agent</h2>
-            <p>选择角色模式、加载知识库，或直接输入问题。输入 <code>/help</code> 查看斜杠命令。</p>
-            <div className="topics">
-              {props.presetTopics.map((t) => (
-                <button key={t} className="topic-chip" onClick={() => props.onPickTopic(t)}>{t}</button>
-              ))}
+            <div className="welcome-card">
+              <div className="welcome-icon">
+                <Icon name="icon-chat" size={40} bounce />
+              </div>
+              <h2>你好，我是智驾辅助 Agent</h2>
+              <p>选择角色模式、加载知识库，或直接输入问题。输入 <code>/help</code> 查看斜杠命令。</p>
+              <div className="topics">
+                {props.presetTopics.map((t) => (
+                  <button key={t} className="topic-chip" onClick={() => props.onPickTopic(t)}>{t}</button>
+                ))}
+              </div>
             </div>
           </div>
         )}

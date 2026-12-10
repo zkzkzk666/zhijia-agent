@@ -30,8 +30,14 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 export default function App() {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<Session[]>(() => {
+    const loaded: Session[] = loadJSON<Session[]>(STORE_KEY, []);
+    return loaded.length ? loaded : [];
+  });
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    const loaded: Session[] = loadJSON<Session[]>(STORE_KEY, []);
+    return loaded[0]?.id ?? null;
+  });
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [activeProviderId, setActiveProviderId] = useState<string | null>(null);
@@ -56,14 +62,11 @@ export default function App() {
 
   /* ---------- persistence ---------- */
   useEffect(() => {
-    const loaded: Session[] = loadJSON<Session[]>(STORE_KEY, []);
-    let list = loaded;
-    if (!list.length) {
-      list = [createSessionObj('新会话')];
+    if (!sessions.length) {
+      setSessions([createSessionObj('新会话')]);
+      setActiveId(sessions[0]?.id ?? null);
     }
-    setSessions(list);
-    setActiveId(list[0].id);
-  }, []);
+  }, [sessions.length]);
 
   useEffect(() => {
     const s = loadJSON<Partial<Settings>>(SETTINGS_KEY, {});
@@ -146,8 +149,17 @@ export default function App() {
   }, []);
 
   const getActive = useCallback((): Session => {
-    return sessions.find((s) => s.id === activeId) || sessions[0];
-  }, [sessions, activeId]);
+    const found = sessions.find((s) => s.id === activeId) || sessions[0];
+    if (found) return found;
+    return {
+      id: uid('s'),
+      title: '新会话',
+      role: settings.role,
+      messages: [],
+      createdAt: Date.now(),
+      pinned: false,
+    };
+  }, [sessions, activeId, settings.role]);
 
   const setActive = useCallback((fn: (s: Session) => Session) => {
     setSessions((prev) => prev.map((s) => s.id === activeId ? fn(s) : s));
@@ -550,7 +562,7 @@ export default function App() {
 
   return (
     <div className={`app-shell theme-${theme}`}>
-      <Background type="sprinkles" />
+      <Background type="dots-teal" />
       <div className="app-layout">
         <Sidebar
           sessions={sessions}
