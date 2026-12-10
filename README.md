@@ -7,9 +7,9 @@
 - 智驾领域专家级系统提示词：11 种角色模式（感知融合、规控、测试数据、功能安全、仿真、标定、域控硬件、数据标注、信息安全、E/E 架构等）
 - 内置知识库：随项目发布的 8 篇智驾参考文档（感知、融合定位、规控、ISO 26262、SOTIF/ODD、测试数据、通信架构、法规安全），一键导入即可检索增强
 - 丰富的提示词模板库：日志分析、代码评审、ODD 设计、SOTIF 危害分析、测试用例、故障定位、场景库设计、传感器选型、标定流程、需求分析、数据闭环、中英技术翻译、周报撰写等
-- 简洁 Web 聊天界面，流式输出（SSE），Markdown 渲染，常用话题一键提问
+- 简洁 Web 聊天界面，流式输出（SSE），Markdown / LaTeX / 代码高亮渲染，常用话题一键提问
 - 接口配置灵活：服务端 `.env` 或浏览器端设置，兼容任意 OpenAI 兼容接口（DeepSeek、Qwen、vLLM、Ollama 等）
-- 纯 Python + 静态前端，无构建步骤，克隆即可运行
+- 前端基于开源组件库 [animal-island-ui-tailwind](https://github.com/lifeodyssey/animal-island-ui-tailwind)（动物森友会风格）重构为 React 应用
 
 ## 快速开始
 
@@ -17,14 +17,20 @@
 git clone <repo-url>
 cd zhijia-agent
 
-# 1. 安装依赖
+# 1. 安装后端依赖
 pip install -r requirements.txt
 
-# 2. 配置接口（可跳过，也可在浏览器端配置）
+# 2. 构建前端（如需二次开发；仓库已附带构建产物 dist/，可直接跳过）
+cd frontend
+npm install
+npm run build
+cd ..
+
+# 3. 配置接口（可跳过，也可在浏览器端配置）
 cp .env.example .env
 # 编辑 .env 填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
 
-# 3. 启动
+# 4. 启动
 python backend/run.py
 ```
 
@@ -32,7 +38,7 @@ Windows 用户也可直接双击 `run.bat` 一键启动。
 
 打开浏览器访问 <http://127.0.0.1:8000> 即可使用。
 
-若不想改 `.env`，可直接在页面右上角「⚙️ 接口设置」里填入 Base URL / API Key / 模型，配置保存在浏览器本地。
+若不想改 `.env`，可直接在页面左侧「⚙️ 接口与参数设置」里填入 Base URL / API Key / 模型，配置保存在浏览器本地。
 
 ### Docker 部署
 
@@ -55,9 +61,10 @@ zhijia-agent/
 │       └── kb.py         # 内置知识库加载
 ├── knowledge_base/       # 内置知识库文档（.md，可一键导入）
 ├── frontend/
-│   ├── index.html        # 页面
-│   ├── style.css         # 样式
-│   └── app.js            # 聊天交互与流式渲染
+│   ├── index.html        # Vite 入口
+│   ├── src/              # React + TypeScript 源码（组件库 animal-island-ui-tailwind）
+│   ├── package.json      # 前端依赖与构建脚本
+│   └── dist/             # 构建产物（后端直接服务此目录）
 ├── requirements.txt
 ├── Dockerfile            # 容器化部署
 └── .env.example

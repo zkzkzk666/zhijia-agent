@@ -22,7 +22,7 @@ app.add_middleware(
 )
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRONTEND_DIR = os.path.join(os.path.dirname(BACKEND_DIR), "frontend")
+FRONTEND_DIR = os.path.join(os.path.dirname(BACKEND_DIR), "frontend", "dist")
 
 MAX_UPLOAD = settings.max_upload_mb * 1024 * 1024
 MAX_IMAGE = 10 * 1024 * 1024  # 单张图片 base64 上限
@@ -242,11 +242,14 @@ async def chat(req: ChatRequest):
 
 @app.get("/")
 async def index() -> FileResponse:
-    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
+    index_file = os.path.join(FRONTEND_DIR, "index.html")
+    if not os.path.exists(index_file):
+        return FileResponse(os.path.join(os.path.dirname(FRONTEND_DIR), "index.html"))
+    return FileResponse(index_file)
 
 
 app.mount(
-    "/static",
-    StaticFiles(directory=FRONTEND_DIR),
-    name="static",
+    "/assets",
+    StaticFiles(directory=os.path.join(FRONTEND_DIR, "assets")),
+    name="assets",
 )
