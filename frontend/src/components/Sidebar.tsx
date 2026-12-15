@@ -34,10 +34,10 @@ interface SidebarProps {
 }
 
 export default function Sidebar(props: SidebarProps) {
-  const [kbOpen, setKbOpen] = useState(true);
-  const [rolesOpen, setRolesOpen] = useState(true);
-  const [topicsOpen, setTopicsOpen] = useState(true);
-  const [sessionsOpen, setSessionsOpen] = useState(true);
+  const [kbOpen, setKbOpen] = useState(false);
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const [topicsOpen, setTopicsOpen] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
 
   const kw = props.searchFilter.trim().toLowerCase();
   const filtered = kw ? props.sessions.filter((x) => (x.title || '').toLowerCase().includes(kw)) : props.sessions;

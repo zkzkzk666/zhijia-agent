@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from .config import settings
 from .llm import stream_chat, summarize_messages, web_search
 from .prompt import PRESET_TOPICS, ROLES
+from .agent import stream_agent
 
 app = FastAPI(title="智驾辅助 Agent")
 
@@ -232,6 +233,52 @@ async def chat(req: ChatRequest):
             yield "data: [DONE]\n\n"
         except Exception as e:
             yield f"data: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/api/agent/chat")
+async def agent_chat(req: ChatRequest):
+    """多 Agent 协同流式接口：计划-执行（工具调用）-反思-综合。"""
+    if not (req.api_key or settings.llm_api_key):
+        raise HTTPException(status_code=400, detail="LLM API Key 未配置")
+    messages = [m.model_dump() for m in req.messages]
+    if not messages:
+        raise HTTPException(status_code=400, detail="messages 不能为空")
+    question = messages[-1].get("content", "")
+    if isinstance(question, list):  # 多模态内容，取文本段
+        question = " ".join(
+            part.get("text", "") for part in question if isinstance(part, dict) and part.get("type") == "text"
+        )
+
+    extra = []
+    if req.search_context:
+        extra.append(req.search_context)
+    if req.summary_context:
+        extra.append(req.summary_context)
+    extra_ctx = "\n\n".join(extra)
+
+    async def event_stream():
+        async for piece in stream_agent(
+            question,
+            messages[:-1],
+            base_url=req.base_url,
+            api_key=req.api_key,
+            model=req.model,
+            role=req.role,
+            system_prompt=req.system_prompt,
+            kb_context=req.kb_context,
+            search_context=extra_ctx or None,
+            summary_context=req.summary_context,
+            temperature=req.temperature,
+            max_tokens=req.max_tokens,
+        ):
+            yield f"data: {json.dumps(piece, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
 
     return StreamingResponse(
         event_stream(),

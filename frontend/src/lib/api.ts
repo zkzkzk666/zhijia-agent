@@ -1,3 +1,5 @@
+import { AgentEvent } from '../types';
+
 export interface ChatPiece {
   delta?: string;
   reasoning?: string;
@@ -97,4 +99,42 @@ export async function importBuiltinKb(): Promise<{ items: { name: string; text: 
 export async function webSearch(q: string, maxResults: number): Promise<{ results: { title: string; url: string; snippet: string }[] }> {
   const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&max_results=${maxResults}`);
   return res.json();
+}
+
+export async function streamAgent(
+  payload: ChatPayload,
+  signal: AbortSignal,
+  onEvent: (ev: AgentEvent) => void,
+): Promise<void> {
+  const res = await fetch('/api/agent/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split('\n\n');
+    buffer = parts.pop()!;
+    for (const line of parts) {
+      if (!line.startsWith('data:')) continue;
+      const payload2 = line.slice(5).trim();
+      if (payload2 === '[DONE]') continue;
+      const data = JSON.parse(payload2) as AgentEvent;
+      if (data.type === 'error') throw new Error(data.error);
+      onEvent(data);
+    }
+  }
 }

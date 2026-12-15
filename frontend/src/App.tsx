@@ -6,7 +6,7 @@ import {
 import 'animal-island-ui-tailwind/style';
 import './styles/app.css';
 
-import { Message, Session, Settings, Provider, KbFile, CustomTemplate, RoleInfo, PendingFile, PendingImage } from './types';
+import { Message, Session, Settings, Provider, KbFile, CustomTemplate, RoleInfo, PendingFile, PendingImage, AgentTrace } from './types';
 import {
   STORE_KEY, SETTINGS_KEY, KB_KEY, PROVIDERS_KEY, CUSTOM_TMPL_KEY,
   safeGet, safeSet, loadJSON, downloadText, uid, escapeHtml,
@@ -14,7 +14,7 @@ import {
 import { TEMPLATES, findTemplate, STYLE_PROMPTS } from './lib/templates';
 import { chunkText, kbContextFor } from './lib/kb';
 import { renderMarkdown, loadMarkdownLibs } from './lib/markdown';
-import { streamChat, summarizeMessages, extractFile, importBuiltinKb, webSearch } from './lib/api';
+import { streamChat, summarizeMessages, extractFile, importBuiltinKb, webSearch, streamAgent } from './lib/api';
 import Sidebar from './components/Sidebar';
 import ChatArea from './components/ChatArea';
 import SettingsModal from './components/SettingsModal';
@@ -58,6 +58,8 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
+  const [agentMode, setAgentMode] = useState(false);
+  const [agentPhase, setAgentPhase] = useState<string>('');
   const abortRef = useRef<AbortController | null>(null);
 
   /* ---------- persistence ---------- */
@@ -415,31 +417,76 @@ export default function App() {
         stream_reasoning: !!settings.streamReasoning,
       };
 
-      await streamChat(payload, controller.signal, (piece) => {
+      if (agentMode) {
+        const trace: AgentTrace = { plan: [], tools: [], outputs: [], reflection: '' };
+        let finalContent = '';
+        await streamAgent(payload, controller.signal, (ev) => {
+          if (ev.type === 'plan') trace.plan = ev.steps;
+          else if (ev.type === 'tool_call') trace.tools.push({ stepId: ev.stepId, name: ev.name, args: ev.args, ok: false, result: '' });
+          else if (ev.type === 'tool_result') {
+            const t = trace.tools.find((x) => x.name === ev.name && x.stepId === ev.stepId && x.result === '');
+            if (t) { t.ok = ev.ok; t.result = ev.result; }
+          } else if (ev.type === 'step_end') {
+            trace.outputs.push({ stepId: ev.stepId, role: ev.stepRole, name: '', icon: '', content: ev.content });
+          } else if (ev.type === 'reflection') trace.reflection = ev.content;
+          else if (ev.type === 'delta') finalContent += ev.delta;
+          else if (ev.type === 'phase') setAgentPhase(ev.phase);
+          setSessions((prev) => prev.map((sess) => {
+            if (sess.id !== s.id) return sess;
+            const msgs = sess.messages.slice();
+            const last = msgs[msgs.length - 1];
+            if (!last || last.meta !== 'streaming') return sess;
+            msgs[msgs.length - 1] = {
+              ...last,
+              content: finalContent,
+              agentTrace: {
+                plan: trace.plan, tools: [...trace.tools],
+                outputs: [...trace.outputs].map((o, i) => ({
+                  ...o,
+                  name: trace.plan.find((p) => p.id === o.stepId)?.name || o.name,
+                  icon: trace.plan.find((p) => p.id === o.stepId)?.icon || o.icon,
+                })),
+                reflection: trace.reflection,
+              },
+            };
+            return { ...sess, messages: msgs };
+          }));
+        });
         setSessions((prev) => prev.map((sess) => {
           if (sess.id !== s.id) return sess;
           const msgs = sess.messages.slice();
           const last = msgs[msgs.length - 1];
           if (!last || last.meta !== 'streaming') return sess;
-          if (piece.reasoning) {
-            msgs[msgs.length - 1] = { ...last, reasoning: (last.reasoning || '') + piece.reasoning };
-          }
-          if (piece.delta) {
-            msgs[msgs.length - 1] = { ...last, content: last.content + piece.delta };
-          }
+          msgs[msgs.length - 1] = { role: 'assistant', content: last.content, time: last.time, agentTrace: last.agentTrace };
           return { ...sess, messages: msgs };
         }));
-      });
+      } else {
+        await streamChat(payload, controller.signal, (piece) => {
+          setSessions((prev) => prev.map((sess) => {
+            if (sess.id !== s.id) return sess;
+            const msgs = sess.messages.slice();
+            const last = msgs[msgs.length - 1];
+            if (!last || last.meta !== 'streaming') return sess;
+            if (piece.reasoning) {
+              msgs[msgs.length - 1] = { ...last, reasoning: (last.reasoning || '') + piece.reasoning };
+            }
+            if (piece.delta) {
+              msgs[msgs.length - 1] = { ...last, content: last.content + piece.delta };
+            }
+            return { ...sess, messages: msgs };
+          }));
+        });
 
-      setSessions((prev) => prev.map((sess) => {
-        if (sess.id !== s.id) return sess;
-        const msgs = sess.messages.slice();
-        const last = msgs[msgs.length - 1];
-        if (!last || last.meta !== 'streaming') return sess;
-        const finalMsg: Message = { role: 'assistant', content: last.content, time: last.time, ...(last.reasoning ? { reasoning: last.reasoning } : {}) };
-        msgs[msgs.length - 1] = finalMsg;
-        return { ...sess, messages: msgs };
-      }));
+        setSessions((prev) => prev.map((sess) => {
+          if (sess.id !== s.id) return sess;
+          const msgs = sess.messages.slice();
+          const last = msgs[msgs.length - 1];
+          if (!last || last.meta !== 'streaming') return sess;
+          const finalMsg: Message = { role: 'assistant', content: last.content, time: last.time, ...(last.reasoning ? { reasoning: last.reasoning } : {}) };
+          msgs[msgs.length - 1] = finalMsg;
+          return { ...sess, messages: msgs };
+        }));
+      }
     } catch (e) {
       const err = e as Error;
       if (err.name !== 'AbortError') {
@@ -467,7 +514,7 @@ export default function App() {
       setStatusOnline(true);
       setStatusText(webSearchOn ? '已连接（联网开启）' : '已连接');
     }
-  }, [streaming, kb, settings, customTemplates, webSearchOn, getActive]);
+  }, [streaming, kb, settings, customTemplates, webSearchOn, getActive, agentMode]);
 
   const regenerateLast = useCallback(async () => {
     const active = getActive();
@@ -607,6 +654,9 @@ export default function App() {
           streaming={streaming}
           webSearchOn={webSearchOn}
           onToggleWebSearch={() => setWebSearchOn((v) => !v)}
+          agentMode={agentMode}
+          onToggleAgentMode={() => { abortRef.current?.abort(); setStreaming(false); setAgentMode((v) => !v); }}
+          agentPhase={agentPhase}
           onClear={clearSession}
           onExportMd={exportSession}
           onExportHtml={exportHtml}

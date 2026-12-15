@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Select, Title, Icon, Tooltip } from 'animal-island-ui-tailwind';
+import { Button, Input, Select, Title, Icon, Tooltip, Switch } from 'animal-island-ui-tailwind';
 import { Session, RoleInfo, Settings, PendingFile, PendingImage } from '../types';
 import { renderMarkdown, renderBubbleHTML } from '../lib/markdown';
+import AgentTimeline from './AgentTimeline';
 
 interface ChatAreaProps {
   session: Session;
@@ -11,6 +12,9 @@ interface ChatAreaProps {
   streaming: boolean;
   webSearchOn: boolean;
   onToggleWebSearch: () => void;
+  agentMode: boolean;
+  onToggleAgentMode: () => void;
+  agentPhase: string;
   onClear: () => void;
   onExportMd: () => void;
   onExportHtml: () => void;
@@ -132,7 +136,7 @@ export default function ChatArea(props: ChatAreaProps) {
         <div className="header-left">
           <Icon name="icon-chat" size={18} bounce={props.streaming} />
           <span className={`status-dot${props.statusOnline ? ' online' : ''}`}></span>
-          <span className="status-text">{props.statusText || (props.streaming ? '生成中…' : '未连接')}</span>
+          <span className="status-text">{props.agentMode && props.agentPhase ? `🤝 ${props.agentPhase}` : props.statusText || (props.streaming ? '生成中…' : '未连接')}</span>
         </div>
         <div className="header-right">
           <Select
@@ -142,6 +146,9 @@ export default function ChatArea(props: ChatAreaProps) {
           />
           <Tooltip title={props.webSearchOn ? '关闭联网搜索' : '开启联网搜索'} placement="bottom">
             <Button type={props.webSearchOn ? 'primary' : 'default'} size="small" onClick={props.onToggleWebSearch}>🌐</Button>
+          </Tooltip>
+          <Tooltip title={props.agentMode ? '退出多 Agent 模式' : '多 Agent 协同（规划-执行-反思-综合）'} placement="bottom">
+            <Button type={props.agentMode ? 'primary' : 'default'} size="small" onClick={props.onToggleAgentMode}>🤝</Button>
           </Tooltip>
           <Tooltip title="清空当前会话" placement="bottom">
             <Button type="default" size="small" onClick={props.onClear}>🗑️</Button>
@@ -208,6 +215,9 @@ export default function ChatArea(props: ChatAreaProps) {
                       <div className="reasoning-body">{m.reasoning}</div>
                     </details>
                   </div>
+                )}
+                {m.agentTrace && m.agentTrace.plan.length > 0 && (
+                  <AgentTimeline trace={m.agentTrace} />
                 )}
                 {isStreaming ? (
                   <div className="bubble" dangerouslySetInnerHTML={{ __html: renderBubbleHTML(m.content, true) }} />

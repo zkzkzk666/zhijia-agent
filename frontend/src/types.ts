@@ -5,6 +5,7 @@ export interface Message {
   error?: boolean;
   reasoning?: string;
   meta?: string;
+  agentTrace?: AgentTrace;
 }
 
 export interface Session {
@@ -71,4 +72,31 @@ export interface RoleInfo {
   name: string;
   icon: string;
   desc: string;
+}
+
+export interface AgentStep {
+  id: number;
+  role: string;
+  name: string;
+  icon: string;
+  task: string;
+}
+
+export type AgentEvent =
+  | { type: 'phase'; phase: string }
+  | { type: 'plan'; steps: AgentStep[] }
+  | { type: 'step_start'; step: AgentStep }
+  | { type: 'tool_call'; stepId: number; name: string; args: Record<string, unknown> }
+  | { type: 'tool_result'; stepId: number; name: string; ok: boolean; result: string }
+  | { type: 'step_end'; stepId: number; stepRole: string; content: string }
+  | { type: 'reflection'; content: string }
+  | { type: 'delta'; delta: string }
+  | { type: 'done' }
+  | { type: 'error'; error: string };
+
+export interface AgentTrace {
+  plan: AgentStep[];
+  tools: { stepId: number; name: string; args: Record<string, unknown>; ok: boolean; result: string }[];
+  outputs: { stepId: number; role: string; name: string; icon: string; content: string }[];
+  reflection: string;
 }
